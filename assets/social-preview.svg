@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <radialGradient id="bg" cx="20%" cy="25%" r="100%">
+      <stop offset="0" stop-color="#1E3A8A"/>
+      <stop offset="0.5" stop-color="#0E1A31"/>
+      <stop offset="1" stop-color="#070B14"/>
+    </radialGradient>
+    <radialGradient id="iconBg" cx="30%" cy="20%" r="95%">
+      <stop offset="0" stop-color="#1E3A8A"/>
+      <stop offset="0.46" stop-color="#0F1B33"/>
+      <stop offset="1" stop-color="#070B14"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60A5FA" stop-opacity="0.9"/>
+      <stop offset="0.55" stop-color="#3B82F6" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0.8"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D4ED8" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#111E3A"/>
+      <stop offset="1" stop-color="#0A1222"/>
+    </linearGradient>
+    <linearGradient id="shieldStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#93C5FD"/>
+      <stop offset="0.6" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <linearGradient id="green" gradientUnits="userSpaceOnUse" x1="426" y1="732" x2="620" y2="732">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <circle cx="280" cy="320" r="290" fill="#2563EB" opacity="0.13"/>
+  <circle cx="1100" cy="560" r="240" fill="#10B981" opacity="0.06"/>
+  <rect x="24" y="24" width="1232" height="592" rx="36" fill="none" stroke="#60A5FA" stroke-opacity="0.20" stroke-width="2"/>
+
+  <g transform="translate(76 112) scale(0.405)">
+    <rect x="24" y="24" width="976" height="976" rx="230" fill="url(#iconBg)"/>
+    <rect x="48" y="48" width="928" height="928" rx="208" fill="none" stroke="url(#rim)" stroke-width="10"/>
+    <circle cx="512" cy="470" r="336" fill="#2563EB" opacity="0.15"/>
+    <circle cx="512" cy="470" r="252" fill="#3B82F6" opacity="0.10"/>
+    <path d="M512 166 C596 224 676 250 754 262 L754 500 C754 660 656 774 512 846 C368 774 270 660 270 500 L270 262 C348 250 428 224 512 166 Z"
+          fill="url(#shield)" stroke="url(#shieldStroke)" stroke-width="18" stroke-linejoin="round"/>
+    <path d="M512 200 C584 248 650 271 716 283 M716 500 C716 635 635 735 512 800"
+          fill="none" stroke="#BFDBFE" stroke-width="6" opacity="0.3" stroke-linecap="round"/>
+    <g filter="url(#glow)" fill="none" stroke="url(#n)" stroke-width="78" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M388 592 L388 390 L636 592 L636 390"/>
+    </g>
+    <g fill="none" stroke="url(#green)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M426 700 L474 732 L426 764"/>
+      <path d="M522 764 L604 764"/>
+    </g>
+  </g>
+
+  <text x="546" y="304" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="112" font-weight="700" letter-spacing="-2" fill="#FFFFFF">NyxRoot</text>
+  <text x="550" y="364" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="31" fill="#CBD5E1">One-tap, per-boot root for Realme 5 Pro</text>
+
+  <g font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="18" font-weight="700" letter-spacing="1">
+    <rect x="550" y="414" width="360" height="46" rx="23" fill="#172554" stroke="#3B82F6" stroke-opacity="0.6"/>
+    <text x="570" y="444" fill="#93C5FD">ANDROID 9 · RMX1971 A.20</text>
+    <rect x="930" y="414" width="312" height="46" rx="23" fill="#052E2B" stroke="#10B981" stroke-opacity="0.55"/>
+    <text x="950" y="444" fill="#6EE7B7">PER-BOOT · OPEN SOURCE</text>
+  </g>
+
+  <text x="550" y="536" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="23" fill="#94A3B8">App-managed root  ·  rootd  ·  /system/xbin/su  ·  Rust + JNI</text>
+  <text x="550" y="576" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="19" fill="#64748B">github.com/tobioffice/NyxRoot</text>
+</svg>

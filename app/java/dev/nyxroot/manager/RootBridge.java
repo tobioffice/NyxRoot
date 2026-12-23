@@ -7,6 +7,7 @@ import java.util.Set;
 final class RootBridge {
     static {
         System.loadLibrary("nyxroot_manager");
+        System.loadLibrary("nyxroot_exploit");
     }
 
     private RootBridge() {}
@@ -15,6 +16,7 @@ final class RootBridge {
     static native String nativeAllowed();
     static native boolean nativeToggle(int uid, String pkg, boolean allow);
     static native boolean nativePing();
+    static native int nativeRunExploit(String logPath, int sleepUs, String daemonDir);
 
     static Set<Integer> parseAllowed(String res) {
         Set<Integer> set = new HashSet<>();

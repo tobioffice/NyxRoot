@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D4ED8" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#111E3A"/>
+      <stop offset="1" stop-color="#0A1222"/>
+    </linearGradient>
+    <linearGradient id="shieldStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#93C5FD"/>
+      <stop offset="0.6" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <linearGradient id="green" gradientUnits="userSpaceOnUse" x1="426" y1="732" x2="620" y2="732">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <g transform="translate(512 512) scale(0.86) translate(-512 -512)">
+    <path d="M512 166 C596 224 676 250 754 262 L754 500 C754 660 656 774 512 846 C368 774 270 660 270 500 L270 262 C348 250 428 224 512 166 Z"
+          fill="url(#shield)" stroke="url(#shieldStroke)" stroke-width="18" stroke-linejoin="round"/>
+    <path d="M512 200 C584 248 650 271 716 283 M716 500 C716 635 635 735 512 800"
+          fill="none" stroke="#BFDBFE" stroke-width="6" opacity="0.3" stroke-linecap="round"/>
+
+    <g filter="url(#glow)" fill="none" stroke="url(#n)" stroke-width="78" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M388 592 L388 390 L636 592 L636 390"/>
+    </g>
+
+    <g fill="none" stroke="url(#green)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M426 700 L474 732 L426 764"/>
+      <path d="M522 764 L604 764"/>
+    </g>
+  </g>
+</svg>

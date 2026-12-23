@@ -1,6 +1,9 @@
+<img src="assets/icon.png" width="112" align="right" alt="NyxRoot icon">
+
 # NyxRoot
 
-**Per-boot, app-managed root for the Realme 5 Pro (RMX1971 / RMX1971EX) on Android 9 build `RMX1971EX_11_A.20` (`4.9.112-perf+`).**
+**One-tap, per-boot root for the Realme 5 Pro (RMX1971 / RMX1971EX) on Android 9 build
+`RMX1971EX_11_A.20` (`4.9.112-perf+`).**
 
 > **WARNING — experimental kernel exploit for one exact device build.**
 > This project targets a locked-bootloader Realme 5 Pro on build `RMX1971EX_11_A.20`.
@@ -12,30 +15,34 @@
 
 ## What this gives you
 
-- Temporary **per-boot uid=0** on the exact stock A.20 build via CVE-2021-1905 (KGSL page UAF).
-- A hardened userspace root daemon (`rootd`) started immediately after the credential patch.
-- A tiny **Rust-powered Android manager app** (debug APK ~161 KB, arm64 only):
-  - lists installed apps with a per-UID root toggle;
-  - root console;
-  - one-tap **Test su**.
+- **Root straight from the app.** Install the APK, open NyxRoot and tap **Root this device**.
+  No adb commands, no separately pushed exploit or daemon binaries.
+- A modern two-tab manager:
+  - **Root** tab: status card, primary root button, **Root shell**, **Test su**, **Refresh**,
+    and a live exploit output panel.
+  - **Apps** tab: search by name/package/UID, optional **System apps** filter, and per-app
+    root switches. Grants apply for the current boot and reset on reboot.
+- `rootd`, a small privileged daemon started by the exploit, which listens on a local abstract
+  socket (`nyxroot`) and authorizes every request from kernel-provided `SO_PEERCRED` UIDs.
 - A non-setuid **`su` shim** exposed at `/system/xbin/su` by bind-mounting a staged copy of
-  `/system/xbin` (the four stock xbin tools are preserved). Standard apps that look up `su`
-  through `PATH`, `/system/xbin/su`, libsu, or open a persistent root shell work while the app's
-  UID is allowed.
-- `rootd` runs in the init mount namespace, so mounts performed by root apps are visible to the
-  system. `chroot` works with the full capability set.
+  `/system/xbin` in the init mount namespace. Standard apps using `/system/xbin/su`, `PATH`
+  lookup, libsu, or a persistent root shell work once their UID is allowed.
+- **Root shell** commands from the app, and **Test su** which runs
+  `/system/xbin/su -c "id; getenforce"` as the manager app.
+
+Root is **per boot**. Rebooting removes uid 0, the daemon, the xbin bind mount, SELinux
+permissive mode and all app grants.
 
 ## What it does not do
 
-- No bootloader unlock, no kernel patching, no AVB/verity bypass, no persistence across reboot.
-- Apps hardcoded to `/system/bin/su` only are not handled. The bind mount is on `/system/xbin`,
-  because `/system/bin` cannot be replaced cleanly without overlayfs.
-- The manager app **cannot bootstrap root by itself**: before the exploit runs, SELinux is
-  enforcing and no privileged daemon exists. Run the exploit once per boot from an adb shell;
-  after that, manage root grants from the app.
+- No bootloader unlock, AVB/verity bypass, kernel image replacement or persistence.
+- Apps hardcoded to `/system/bin/su` only are not handled (the bind mount is on
+  `/system/xbin`).
 - Revoking a UID blocks future `su` requests; already-running root processes are not killed.
-- SELinux is set **permissive** for the whole system as part of the exploit. That is a temporary
-  research tradeoff, not production security.
+- SELinux is set **permissive** for the whole system while rooted. This is a temporary
+  research tradeoff, not a hardened production root solution.
+- The exploit capture is probabilistic. If an attempt misses the PTE reclamation, the app
+  reports failure safely; tap **Root this device** again.
 
 ## Quick start
 
@@ -51,98 +58,112 @@ scripts/build.sh
 Outputs:
 
 ```
-build/bin/nyxroot
-build/bin/rootd
-build/bin/su
-build/nyxroot-manager.apk
+build/bin/nyxroot             optional CLI exploit (developer fallback)
+build/bin/rootd               privileged daemon (packaged as APK asset)
+build/bin/su                  su shim (packaged as APK asset)
+build/nyxroot-manager.apk     self-contained manager app (arm64-v8a)
 ```
 
-See [docs/BUILD.md](docs/BUILD.md) for environment variables, signing and reproducibility.
+The APK includes `libnyxroot_exploit.so`, `libnyxroot_manager.so`, and the `rootd`/`su`
+assets. See [docs/BUILD.md](docs/BUILD.md) for build details and signing.
 
-### 2. Deploy once per boot (or after rebuilding)
+### 2. Install the app
 
 ```sh
-ANDROID_SERIAL=<your-device-serial> scripts/deploy.sh
+adb install -r build/nyxroot-manager.apk
+# or: scripts/deploy.sh
 ```
 
-This pushes `/data/local/tmp/{nyxroot,rootd,su}` and installs `nyxroot-manager.apk`.
+Normal use needs nothing else pushed to the phone.
 
-### 3. Bootstrap root for this boot
+### 3. Tap Root this device
 
-Keep the screen off and battery healthy if possible:
+Open **NyxRoot** on the phone:
+
+1. On the **Root** tab, tap **Root this device** and keep the screen on. The exploit can take
+   up to a minute. If the capture misses, tap it again.
+2. When it succeeds, the status card turns green: **Root active for this boot**, and the
+   live output shows the exploit log tail.
+3. Tap **Test su** to verify `/system/xbin/su` returns `uid=0(root)` and `Permissive`, or use
+   **Root shell** for arbitrary commands.
+
+### 4. Allow root for apps
+
+On the **Apps** tab:
+
+1. Search for an app or tick **System apps** to widen the list.
+2. Flip its switch **ON**. The header pill shows how many UIDs are allowed.
+3. The app can now request root through `/system/xbin/su` until reboot. Flip the switch
+   **OFF** to deny future requests.
+
+The manager app's own UID is always an operator, so **Test su** and **Root shell** work
+without adding NyxRoot to its own list. Grants are stored in
+`/data/local/tmp/nyxroot.d/policy` (root-only `0600`) and are cleared automatically when the
+kernel boot ID changes.
+
+### Optional developer CLI fallback
+
+The CLI is only for debugging the exploit without the UI:
 
 ```sh
-adb shell 'input keyevent 26'   # optional: screen off
-adb shell /data/local/tmp/nyxroot
+PUSH_CLI=1 scripts/deploy.sh
+adb shell 'input keyevent 26'       # optional: screen off
+adb shell /data/local/tmp/nyxroot   # retry if the capture misses
 ```
-
-The exploit prints diagnostics. On success it prints `[ROOT] launching root daemon`.
-If the target page was reclaimed as a data page instead of a PTE page, the run ends without
-root — just rerun `nyxroot`. The capture is probabilistic.
-
-Verify:
-
-```sh
-adb shell '/data/local/tmp/rootd client "id; getenforce"'
-adb shell -t '/data/local/tmp/rootd shell'      # interactive root PTY shell
-```
-
-### 4. Grant root to an app
-
-Open **NyxRoot** on the device:
-
-1. The status line should say **rootd: online**.
-2. Filter for an app, tap its switch **ON**.
-3. Force-stop/relaunch the target app so it re-detects `/system/xbin/su`.
-4. For a quick check, toggle **NyxRoot** itself ON and tap **Test su**. Expected output:
-   `uid=0(root) gid=0(root) groups=0(root)` and `Permissive`.
-5. Use the **Root console** for arbitrary root commands from the app.
-
-Policy is stored in `/data/local/tmp/nyxroot.d/policy` (root-owned, 0600) and survives
-reboots, but the daemon and root itself are per-boot. You must rerun `nyxroot` after every
-reboot.
 
 ## How it works
 
 ```
-nyxroot (adb shell, uid 2000)
-  └─ deterministic KGSL orphan → PTE-page capture → physical kernel scan
-       ├─ patch current cred (uid/gid=0, full caps)
-       ├─ selinux_enforcing = 0
-       ├─ restore original PTE page, free ballast
-       └─ exec rootd serve
-            ├─ bind-mounts staged /system/xbin (with su) from init mount ns
-            ├─ abstract Unix socket nyxroot, SO_PEERCRED auth
-            ├─ per-UID allowlist (manager-only policy edits)
-            └─ su shim (in app context) → rootd passes stdio FDs with SCM_RIGHTS
-                 → rootd validates UID → spawns root shell, returns exit status
+NyxRoot app (dev.nyxroot.manager)
+  ├─ stages rootd/su into app-private files directory
+  ├─ forks a clean helper process BEFORE creating any exploit mappings
+  └─ libnyxroot_exploit.so (same process, worker thread)
+       ├─ KGSL orphan → PTE-page capture → physical kernel scan
+       ├─ patches anti-root gate: boot_state = 0 (is_unlocked() → true)
+       ├─ patches app credentials/caps to uid 0; clears seccomp on worker + helper
+       ├─ sets selinux_enforcing = 0
+       ├─ copies rootd/su to /data/local/tmp (OPPO blocks exec from /data/data)
+       ├─ signals helper: setresuid(0,0,0) → unshare creds → exec /data/local/tmp/rootd
+       ├─ restores the app's shared cred to its package UID so the UI stays normal
+       └─ restores original PTE entries before returning to Java
+  └─ polls rootd, updates UI, keeps running as a normal app
 ```
 
-The full exploit chain, structural offsets and the arm64 `MAP_PRIVATE`/COW pitfall are
-documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+`rootd` enters the init mount namespace, stages `/system/xbin` plus `su` and bind-mounts it
+over `/system/xbin`, binds abstract socket `nyxroot`, and forks a detached daemon. The
+manager app talks to `rootd` through Rust JNI (`nativePing`, `nativeExec`, `nativeAllowed`,
+`nativeToggle`).
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full exploit chain, exact offsets,
+vendor anti-root details and daemon protocol.
 
 ## Security model
 
 - Local abstract Unix socket only; no TCP listener.
-- Every request is authenticated from kernel-provided `SO_PEERCRED`.
+- Every request is authorized from kernel-provided `SO_PEERCRED`.
 - Operator UIDs: `0` (root), `2000` (adb shell), and the installed manager package
-  (`dev.nyxroot.manager`) resolved from `/data/system/packages.list`.
-- Third-party apps only get `su` if their UID is in the allowlist.
-- The `su` shim is **not setuid**; it runs with the caller's UID and asks `rootd`.
-- The manager app authorizes by package UID, not by APK-signature pinning. See
+  (`dev.nyxroot.manager`) resolved from `/data/system/packages.list`. Operators may run
+  commands, manage the allowlist and use `su`.
+- Third-party apps may request `su` only if their UID is in the current-boot allowlist.
+- The `su` shim is **not setuid**; it runs as the caller and asks `rootd` over the socket.
+- Manager identity is package-UID based, not APK-signature pinned. See
   [SECURITY.md](SECURITY.md) for the threat model and known limitations.
 
 ## Repository layout
 
 ```
-exploit/nyxroot.c     KGSL orphan + PTE capture + cred patch + rootd launch
-daemon/rootd.c          hardened privileged daemon, policy, su backend, xbin bind mount
-daemon/su.c             non-setuid su shim (SCM_RIGHTS fd passing)
-app/                    Android manager: Java UI + Rust JNI cdylib
+exploit/nyxroot.c          KGSL orphan + PTE capture + anti-root/seccomp/cred patching
+daemon/rootd.c             privileged daemon, policy, su backend, xbin bind mount
+daemon/su.c                non-setuid su shim (SCM_RIGHTS fd passing)
+app/java/                  Android manager UI (Root / Apps tabs)
+app/rust/                  Rust JNI socket bridge (libnyxroot_manager.so)
+app/res/                   launcher icon (adaptive + legacy mipmaps)
+app/AndroidManifest.xml    package dev.nyxroot.manager, hardwareAccelerated=false
+assets/                    icon.svg / icon.png brand assets for GitHub and releases
 profiles/rmx1971-a20.json  exact supported build, offsets and constants
-scripts/build.sh        build everything with NDK + cargo-ndk + SDK tools
-scripts/deploy.sh       push binaries and install APK
-docs/                   architecture, build and usage notes
+scripts/build.sh           build exploit/daemon/Rust/Java + aapt2 -A assets + sign APK
+scripts/deploy.sh          install APK (optional PUSH_CLI=1 for CLI fallback)
+docs/                      architecture and build notes
 ```
 
 ## License

@@ -40,6 +40,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <grp.h>
+#include <sched.h>
 
 #ifndef ADMIN_PACKAGE
 #define ADMIN_PACKAGE "dev.nyxroot.manager"
@@ -48,6 +49,7 @@
 #define POLICY_DIR "/data/local/tmp/nyxroot.d"
 #endif
 #define POLICY_FILE POLICY_DIR "/policy"
+#define POLICY_BOOT_ID POLICY_DIR "/boot_id"
 #define XBIN_STAGE POLICY_DIR "/xbin"
 #define SU_SOURCE "/data/local/tmp/su"
 #define SETUP_STATUS POLICY_DIR "/su.status"
@@ -129,6 +131,39 @@ static void sanitize_pkg(char *dst, size_t cap, const char *src, size_t len) {
     }
     dst[j] = '\0';
     if (j == 0 && cap > 1) strcpy(dst, "unknown");
+}
+
+static void reset_policy_if_new_boot(void) {
+    char cur[64] = "";
+    FILE *bf = fopen("/proc/sys/kernel/random/boot_id", "r");
+    if (!bf) return;
+    if (!fgets(cur, sizeof(cur), bf)) { fclose(bf); return; }
+    fclose(bf);
+    char *nl = strchr(cur, '\n');
+    if (nl) *nl = '\0';
+    if (!cur[0]) return;
+
+    char old[64] = "";
+    FILE *of = fopen(POLICY_BOOT_ID, "r");
+    if (of) {
+        if (fgets(old, sizeof(old), of)) {
+            char *nl2 = strchr(old, '\n');
+            if (nl2) *nl2 = '\0';
+        }
+        fclose(of);
+    }
+    if (strcmp(cur, old) == 0) return;
+
+    /* New boot: clear all app grants. */
+    unlink(POLICY_FILE);
+    int fd = open(POLICY_BOOT_ID, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd >= 0) {
+        (void)!write(fd, cur, strlen(cur));
+        (void)!write(fd, "\n", 1);
+        (void)fchown(fd, 0, 0);
+        (void)fchmod(fd, 0600);
+        close(fd);
+    }
 }
 
 static void load_policy(void) {
@@ -293,6 +328,14 @@ static void write_setup_status(const char *msg) {
         close(fd);
         chown(SETUP_STATUS, 0, 0);
         chmod(SETUP_STATUS, 0644);
+    }
+}
+
+static void enter_init_mountns(void) {
+    int nfd = open("/proc/1/ns/mnt", O_RDONLY);
+    if (nfd >= 0) {
+        setns(nfd, CLONE_NEWNS);   /* no-op if already in init mount ns */
+        close(nfd);
     }
 }
 
@@ -487,7 +530,7 @@ static void handle_su_request(int c, int fds[3], int nfds, uid_t peer_uid) {
     if (cwdlen && read_full(c, cwd, cwdlen) < 0) { free(cwd); goto fail; }
     cwd[cwdlen] = '\0';
 
-    int allowed = (peer_uid == 0 || peer_uid == 2000 || policy_is_allowed(peer_uid));
+    int allowed = (is_operator(peer_uid) || policy_is_allowed(peer_uid));
     if (!allowed) {
         if (nfds >= 3 && fds[2] >= 0) {
             char msg[128];
@@ -707,7 +750,9 @@ static void handle_client(int c, uid_t peer_uid) {
 /* ---------- daemon ---------- */
 
 static int do_serve(void) {
+    enter_init_mountns();
     ensure_policy_dir();
+    reset_policy_if_new_boot();
     load_policy();
     setup_su_mount();
 

@@ -28,13 +28,16 @@ for f in "$CC" "$JAVA_HOME/bin/javac" "$BUILD_TOOLS/aapt2" "$BUILD_TOOLS/d8" \
 done
 
 rm -rf "$OUT"
-mkdir -p "$OUT/bin" "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/arm64-v8a" "$OUT/jniLibs"
+mkdir -p "$OUT/bin" "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/arm64-v8a" "$OUT/jniLibs" "$OUT/apk/assets"
 
 echo "[1/4] building exploit and daemon"
 "$CC" -O2 -Wall -o "$OUT/bin/nyxroot" "$ROOT/exploit/nyxroot.c"
 "$CC" -O2 -Wall -Wextra -o "$OUT/bin/rootd" "$ROOT/daemon/rootd.c"
 "$CC" -O2 -Wall -Wextra -o "$OUT/bin/su" "$ROOT/daemon/su.c"
+"$CC" -O2 -Wall -Wextra -shared -fPIC -DNYXROOT_JNI \
+    -o "$OUT/apk/lib/arm64-v8a/libnyxroot_exploit.so" "$ROOT/exploit/nyxroot.c"
 chmod 755 "$OUT/bin/nyxroot" "$OUT/bin/rootd" "$OUT/bin/su"
+cp "$OUT/bin/rootd" "$OUT/bin/su" "$OUT/apk/assets/"
 
 echo "[2/4] building Rust JNI library"
 (
@@ -52,11 +55,14 @@ jar cf "$OUT/classes.jar" -C "$OUT/classes" .
 cp "$OUT/dex/classes.dex" "$OUT/apk/classes.dex"
 cp "$ROOT/app/AndroidManifest.xml" "$OUT/apk/AndroidManifest.xml"
 
-echo "[4/4] packaging and signing APK"
+echo "[4/4] compiling resources and packaging APK"
+"$BUILD_TOOLS/aapt2" compile --dir "$ROOT/app/res" -o "$OUT/res.zip"
 "$BUILD_TOOLS/aapt2" link -o "$OUT/base.apk" -I "$PLATFORM_JAR" \
     --manifest "$OUT/apk/AndroidManifest.xml" \
+    -A "$OUT/apk/assets" \
     --min-sdk-version 28 --target-sdk-version 35 \
-    --version-code 1 --version-name 0.1.0
+    --version-code 1 --version-name 0.1.0 \
+    "$OUT/res.zip"
 
 python3 - "$OUT" <<'PY'
 import os, sys, zipfile
@@ -74,6 +80,8 @@ with zipfile.ZipFile(base, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
         (os.path.join(out, "apk/classes.dex"), "classes.dex"),
         (os.path.join(out, "apk/lib/arm64-v8a/libnyxroot_manager.so"),
          "lib/arm64-v8a/libnyxroot_manager.so"),
+        (os.path.join(out, "apk/lib/arm64-v8a/libnyxroot_exploit.so"),
+         "lib/arm64-v8a/libnyxroot_exploit.so"),
     ]:
         zi = zipfile.ZipInfo(arc, date_time=(2020, 1, 1, 0, 0, 0))
         zi.compress_type = zipfile.ZIP_DEFLATED

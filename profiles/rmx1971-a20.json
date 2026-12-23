@@ -16,20 +16,37 @@
   "kernel_offsets_from_image_base": {
     "linux_banner": "0x1180078",
     "memstart_addr": "0x180e060",
-    "selinux_enforcing": "0x1ff4000",
+    "oppo_root_check": "0x1aa90",
+    "oppo_root_check_succ": "0x1ab80",
+    "oppo_root_reboot": "0x1acfc",
+    "is_unlocked": "0x1ad54",
     "init_task": "0x1d9b800",
-    "init_cred": "0x1da9c28"
+    "boot_state": "0x1d9f1f0",
+    "init_cred": "0x1da9c28",
+    "selinux_enforcing": "0x1ff4000"
   },
   "struct_offsets": {
+    "task_struct.thread_info.flags": "0x0",
     "task_struct.tasks": "0x4f0",
+    "task_struct.mm": "0x540",
     "task_struct.pid": "0x5f0",
+    "task_struct.tgid": "0x5f4",
+    "task_struct.group_leader": "0x630",
+    "task_struct.thread_group": "0x6a0",
+    "task_struct.thread_node": "0x6b0",
     "task_struct.real_cred": "0x7a8",
     "task_struct.cred": "0x7b0",
+    "task_struct.seccomp.mode": "0x860",
+    "task_struct.seccomp.filter": "0x868",
     "cred.usage": "0x0",
     "cred.uid": "0x4",
     "cred.gid": "0x8",
+    "cred.suid": "0xc",
+    "cred.sgid": "0x10",
     "cred.euid": "0x14",
     "cred.egid": "0x18",
+    "cred.fsuid": "0x1c",
+    "cred.fsgid": "0x20",
     "cred.securebits": "0x24",
     "cred.cap_inheritable": "0x28",
     "cred.cap_permitted": "0x30",
@@ -45,7 +62,25 @@
     "kernel_phys_scan_start": "0x80000000",
     "kernel_phys_scan_end": "0x86000000",
     "kernel_phys_scan_step": "0x10000",
-    "cap_full_set": "0x3fffffffff"
+    "pte_template_low_bits": "0xf53",
+    "cap_full_set": "0x3fffffffff",
+    "kgsl_orphan_slot_base": "0xb0000000",
+    "kgsl_orphan_slot_stride": "0x01000000",
+    "kgsl_orphan_slots": 56,
+    "meminfo_low_watermark_pages": 25496,
+    "seccomp_mode_filter": 2,
+    "tif_seccomp_bit": 11
+  },
+  "vendor_notes": {
+    "anti_root": "oppo_root_check wraps syscall dispatch; with boot_state=0, is_unlocked() returns true and the uid-change reboot/oppo_root_check_succ path is skipped. Patch boot_state before changing creds.",
+    "seccomp": "Clear TIF_SECCOMP in thread_info.flags (task+0x0) and seccomp.mode (task+0x860) on both the app worker thread and the pre-forked rootd helper.",
+    "fork_safety": "Fork the clean rootd helper before creating any forged PTEs; forking after PTE forging copies poisoned PTEs and causes bad_page/Bad page map corruption during exec/exit.",
+    "execve_block": "OPPO kernel blocks execution from /data/data and /data with EPERM; /data/local/tmp is allowed. Stage rootd/su to /data/local/tmp after gaining root."
+  },
+  "policy": {
+    "dir": "/data/local/tmp/nyxroot.d",
+    "policy_file": "/data/local/tmp/nyxroot.d/policy",
+    "reset_on_new_boot": "rootd compares /proc/sys/kernel/random/boot_id with POLICY_DIR/boot_id and clears the policy on a new boot."
   },
   "notes": "Offsets are specific to RMX1971 A.20 (kernel 4.9.112-perf+, 4 KiB pages, 39-bit VA). The exploit checks the model, kernel release and build display before touching KGSL. No firmware or proprietary blobs are included in this repository."
 }
