@@ -1,0 +1,7 @@
+/build/
+/.keys/
+/app/rust/target/
+*.apk
+*.keystore
+*.pyc
+__pycache__/
